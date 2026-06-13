@@ -1,0 +1,31 @@
+# Example config for wardrobe / Authentik upgrade
+stack: authentik
+
+paths:
+  appdata_base: /mnt/user/appdata/authentik
+
+existing:
+  postgresql:
+    match:
+      name: postgresql
+      image: postgres
+    connection:
+      host: postgresql
+      port: 5432
+
+replace:
+  - match_name: authentik
+    compose_service: server
+  - match_name: authentik-worker
+    compose_service: worker
+
+docker_socket:
+  mode: tcp_proxy
+  proxy_host: tcp://dockersocket:2375
+
+path_aliases:
+  /data: /media
+  /custom-templates: /templates
+
+skip:
+  - postgresql

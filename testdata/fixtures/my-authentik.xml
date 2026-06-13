@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>authentik</Name>
+  <Repository>ghcr.io/goauthentik/server</Repository>
+  <Network>sneakers</Network>
+  <Shell>sh</Shell>
+  <Privileged>true</Privileged>
+  <PostArgs>server</PostArgs>
+  <Config Name="HTTP" Target="9000" Default="9000" Mode="tcp" Type="Port" Display="always" Required="true" Mask="false">9000</Config>
+  <Config Name="HTTPS" Target="9443" Default="9443" Mode="tcp" Type="Port" Display="always" Required="true" Mask="false">9443</Config>
+  <Config Name="PG Host" Target="AUTHENTIK_POSTGRESQL__HOST" Default="postgresql" Type="Variable" Display="always" Required="true" Mask="false">postgresql</Config>
+  <Config Name="Secret" Target="AUTHENTIK_SECRET_KEY" Type="Variable" Display="always" Required="true" Mask="true">REDACTED</Config>
+  <Config Name="media" Target="/media" Default="/mnt/user/appdata/authentik/media" Mode="rw" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/authentik/media</Config>
+  <Config Name="templates" Target="/templates" Default="/mnt/user/appdata/authentik/templates" Mode="rw" Type="Path" Display="always" Required="false" Mask="false">/mnt/user/appdata/authentik/templates</Config>
+  <Config Name="Docker" Target="DOCKER_HOST" Default="tcp://dockersocket:2375" Type="Variable" Display="always" Required="false" Mask="false">tcp://dockersocket:2375</Config>
+</Container>

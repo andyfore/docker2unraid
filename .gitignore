@@ -1,11 +1,19 @@
-/bin/
-/dist/
-*.exe
-*.test
-*.out
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
 .env
 .env.*
 !.env.example
 docker2unraid.yaml
 out/
 *.plan.json
+
+# User config with secrets
+config.yaml

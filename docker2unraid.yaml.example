@@ -1,31 +1,18 @@
-# Example config for wardrobe / Authentik upgrade
-stack: authentik
+# Copy to docker2unraid.yaml (project dir) or ~/.config/docker2unraid/config.yaml
+# chmod 600 if storing plaintext API keys or SSH passwords
 
-paths:
-  appdata_base: /mnt/user/appdata/authentik
+unraid:
+  host: 10.0.40.10
+  api:
+    # Plaintext or 1Password reference (op read at runtime)
+    key: op://VaultName/Unraid/credential
+    # url: https://10.0.40.10/graphql   # optional; default https://{host}/graphql
+    # insecure_tls: true                 # optional; skip TLS verify for self-signed certs
+  ssh:
+    user: root
+    identity_file: ~/.ssh/id_ed25519
+    # password: op://VaultName/Unraid/ssh_password   # if not using pubkey
 
-existing:
-  postgresql:
-    match:
-      name: postgresql
-      image: postgres
-    connection:
-      host: postgresql
-      port: 5432
-
-replace:
-  - match_name: authentik
-    compose_service: server
-  - match_name: authentik-worker
-    compose_service: worker
-
-docker_socket:
-  mode: tcp_proxy
-  proxy_host: tcp://dockersocket:2375
-
-path_aliases:
-  /data: /media
-  /custom-templates: /templates
-
-skip:
-  - postgresql
+# Local path (relative to this file) or https URL to compose.yml
+compose: ./docker-compose.yml
+output: ./out

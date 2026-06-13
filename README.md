@@ -7,17 +7,76 @@ Convert `docker-compose.yml` stacks into Unraid-native Docker templates — with
 ## Quick start
 
 ```bash
-make build
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
 
-# Reconcile compose against live Unraid inventory (SSH read-only)
-./bin/docker2unraid plan docker-compose.yml --host 10.0.40.10 --config docker2unraid.yaml
+cp docker2unraid.yaml.example docker2unraid.yaml
+# Edit host, API key (or op:// ref), SSH user, and compose path
+chmod 600 docker2unraid.yaml   # if using plaintext secrets
 
-# Generate merged XML templates
-./bin/docker2unraid convert docker-compose.yml --host 10.0.40.10 --config docker2unraid.yaml -o ./out
-
-# Optional: copy templates to Unraid flash
-./bin/docker2unraid publish --host 10.0.40.10 -i ./out --dry-run
+docker2unraid plan
+docker2unraid convert
+docker2unraid publish --dry-run
+docker2unraid publish
 ```
+
+All connection and project preferences live in **one config file**. CLI flags are optional overrides only.
+
+## Config file location
+
+Search order:
+
+1. `--config /path/to/file.yaml`
+2. `$DOCKER2UNRAID_CONFIG`
+3. `./docker2unraid.yaml` (current directory)
+4. `~/.config/docker2unraid/config.yaml`
+
+See `docker2unraid.yaml.example` for the full schema.
+
+### Connection settings (`unraid`)
+
+| Field | Description |
+|-------|-------------|
+| `unraid.host` | Unraid IP or hostname |
+| `unraid.api.key` | API key (plaintext or `op://vault/item/field`) |
+| `unraid.api.url` | Optional GraphQL URL (default `https://{host}/graphql`) |
+| `unraid.ssh.user` | SSH username (default `root`) |
+| `unraid.ssh.identity_file` | SSH private key path (pubkey auth, preferred) |
+| `unraid.ssh.password` | SSH password if not using pubkey (requires `sshpass`) |
+
+Create a read-only API key on Unraid:
+
+```bash
+unraid-api apikey --create \
+  --name "docker2unraid read only" \
+  --permissions "DOCKER:READ_ANY"
+```
+
+### Project settings
+
+| Field | Description |
+|-------|-------------|
+| `compose` | Path (relative to config file) or URL to `docker-compose.yml` |
+| `output` | Local directory for generated XML (default `./out`) |
+
+### Discovery (automatic)
+
+`plan` and `convert` discover the target Unraid host dynamically:
+
+1. **Inventory** — Unraid GraphQL API when `unraid.api.key` is set (`mounts`, `templatePath`, `networkMode`, `labels`); falls back to SSH `docker ps`
+2. **Runtime enrichment** — SSH `docker inspect` for environment variables (not exposed by the API)
+3. **Template adoption** — on REPLACE, fetch existing XML from `templatePath` via SSH; if missing, build from inspect data
+4. **Merge** — overlay compose updates (image, new env/ports) while preserving discovered Unraid paths, env, and docker access wiring
+
+Reconcile actions:
+
+- **SKIP** — shared infrastructure already on Unraid (postgres, redis, docker socket proxy, etc.)
+- **REPLACE** — running container matches the compose service by name, `container_name`, or image
+- **CREATE** — no matching container found
+- **REVIEW** — ambiguous match (multiple containers share the same image)
+
+If compose and discovered runtime disagree on docker access (socket mount vs `DOCKER_HOST`), the tool keeps the **Unraid runtime** configuration and warns in the adoption report.
 
 ## Commands
 
@@ -27,6 +86,13 @@ make build
 | `convert` | Emit `my-*.xml` for services that need deployment |
 | `publish` | SCP templates to `/boot/config/plugins/dockerMan/templates-user/` |
 
+Optional arguments:
+
+- `[compose-file]` — overrides `compose` from config for one run
+- `--config PATH` — use a non-default config file
+- `plan --json` — machine-readable plan
+- `publish --dry-run` — print scp commands without copying
+
 ## Manual Apply (v1 deploy)
 
 1. Review `plan` output and back up appdata for REPLACE services.
@@ -35,40 +101,37 @@ make build
 4. Edit each container → **Apply**, or Add Container from updated template.
 5. Verify health and logs.
 
-## Configuration
-
-Copy `docker2unraid.yaml.example` to `docker2unraid.yaml`. Key sections:
-
-- `existing` — services already on Unraid (e.g. shared postgres)
-- `replace` — map running container names to compose services
-- `docker_socket` — tcp proxy mode (`DOCKER_HOST`) vs socket bind
-- `path_aliases` — map compose paths to Unraid appdata layout
-
 ## Project layout
 
 ```
-cmd/docker2unraid/     CLI entrypoint
-internal/
-  compose/             compose file loading
-  config/              docker2unraid.yaml
-  inventory/           SSH docker ps (read-only)
-  reconcile/           SKIP / CREATE / REPLACE planning
-  adopt/               template merge on REPLACE
-  unraid/              XML template types
-  report/              plan + checklist output
-  publish/             SCP to templates-user
-testdata/authentik/    reference compose + fixtures
+src/docker2unraid/
+  cli.py              plan, convert, publish commands
+  config.py           docker2unraid.yaml loader + defaults
+  secrets.py          op:// reference resolution
+  compose_loader.py   docker-compose parsing + URL fetch
+  inventory.py        SSH docker ps (read-only)
+  reconcile.py        SKIP / CREATE / REPLACE planning
+  adopt.py            template merge on REPLACE
+  unraid/template.py  XML template read/write
+  report.py           plan + checklist output
+  publish.py          SCP to templates-user
+tests/                pytest
+testdata/authentik/   reference compose + fixtures
 ```
 
-## Reference fixture
+## Development
 
-See `testdata/authentik/` for the Authentik upgrade case (official compose vs Unraid CA template conventions).
+```bash
+make install-dev
+make test
+make lint
+```
 
 ## Deferred (post-v1)
 
+- GraphQL API inventory backend
+- SSH template fetch via `templatePath` from API
 - UnraidClaw bootstrap / REST deploy
-- Automated `docker run` via SSH
-- GraphQL API write operations (stop/remove)
 
 ## License
 
